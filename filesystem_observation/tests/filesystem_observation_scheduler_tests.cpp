@@ -18,6 +18,7 @@
 #include <QTemporaryDir>
 #include <QScopeGuard>
 #include <QSemaphore>
+#include <QSettings>
 #include <QtTest>
 
 #include <atomic>

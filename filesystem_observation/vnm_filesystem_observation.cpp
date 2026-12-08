@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QMap>
 #include <QScopeGuard>
+#include <QSettings>
 
 #include <algorithm>
 #include <condition_variable>

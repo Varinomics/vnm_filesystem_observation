@@ -2,14 +2,16 @@
 
 #include "vnm_filesystem_native_watcher.h"
 
-#include <QSettings>
-
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
+
+QT_BEGIN_NAMESPACE
+class QSettings;
+QT_END_NAMESPACE
 
 namespace vnm::filesystem_observation {
 

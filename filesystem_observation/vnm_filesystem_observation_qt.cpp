@@ -3,6 +3,8 @@
 
 #include <vnm_qt_dispatch/vnm_qt_dispatch.h>
 
+#include <QObject>
+
 #include <mutex>
 #include <stdexcept>
 #include <utility>

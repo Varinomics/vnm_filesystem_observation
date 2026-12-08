@@ -2,10 +2,12 @@
 
 #include "vnm_filesystem_observation.h"
 
-#include <QObject>
-
 #include <functional>
 #include <memory>
+
+QT_BEGIN_NAMESPACE
+class QObject;
+QT_END_NAMESPACE
 
 namespace vnm::filesystem_observation {
 

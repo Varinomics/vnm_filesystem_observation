@@ -4,6 +4,12 @@ The observation service watches paths and directories on Windows, Linux and macO
 It provides native events, ordered observations, and delivery to a Qt object.
 The public headers live under `filesystem_observation/`.
 
+WebAssembly builds retain the same service scheduling and shutdown lifecycle.
+Browsers do not provide the native notification contract: native coverage stays
+unavailable, and the service retains its existing reconciliation obligations.
+Consumers of browser file handles must explicitly refresh their provider data;
+observing an in-memory cache does not observe the selected external file.
+
 Use CMake 3.21 or newer, a C++20 compiler and Qt 6.12 Core. The standalone tests
 also use Qt Test. With the Qt installation in `CMAKE_PREFIX_PATH`, build and run
 the tests from the repository root.

@@ -81,7 +81,9 @@ function(vnm_filesystem_observation_add_variant target variant)
         vnm_filesystem_observation_variant.cpp
         vnm_filesystem_observation_variant.h)
     add_library(vnm_framework::${target} ALIAS ${target})
-    if(WIN32)
+    if(EMSCRIPTEN)
+        target_sources(${target} PRIVATE vnm_direct_native_backend_wasm.cpp)
+    elseif(WIN32)
         # Expose the SDK's extended notification types; runtime resolution keeps
         # the API optional on the OS and each filesystem.
         set_source_files_properties(vnm_direct_native_backend_win.cpp
@@ -171,4 +173,31 @@ if(VNM_FILESYSTEM_OBSERVATION_BUILD_TESTS)
             endif()
         endif()
     endforeach()
+    # Compile the browser backend itself on a Unix host as well, so its refusal
+    # and drain-lifetime contract is checked without substituting a native watcher.
+    if(UNIX OR EMSCRIPTEN)
+        add_executable(vnm_filesystem_browser_backend_tests
+            tests/vnm_filesystem_browser_backend_tests.cpp
+            vnm_direct_native_backend_wasm.cpp
+            vnm_direct_native_drain_p.cpp
+            vnm_native_event_decode_p.cpp
+            vnm_path_name.cpp
+            vnm_filesystem_observation_variant.cpp)
+        set_target_properties(vnm_filesystem_browser_backend_tests PROPERTIES AUTOMOC ON)
+        target_compile_features(vnm_filesystem_browser_backend_tests PRIVATE cxx_std_20)
+        target_include_directories(vnm_filesystem_browser_backend_tests PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}")
+        target_link_libraries(vnm_filesystem_browser_backend_tests PRIVATE
+            Qt6::Core Qt6::Test Threads::Threads)
+        if(COMMAND vnm_add_diagnostic_test)
+            vnm_add_diagnostic_test(NAME vnm_filesystem_browser_backend_tests TIMEOUT 15
+                COMMAND $<TARGET_FILE:vnm_filesystem_browser_backend_tests>)
+            vnm_set_test_environment(vnm_filesystem_browser_backend_tests)
+        else()
+            add_test(NAME vnm_filesystem_browser_backend_tests
+                COMMAND vnm_filesystem_browser_backend_tests)
+            set_tests_properties(vnm_filesystem_browser_backend_tests PROPERTIES
+                TIMEOUT 15 ENVIRONMENT "QT_FORCE_STDERR_LOGGING=1")
+        endif()
+    endif()
 endif()

@@ -1784,10 +1784,14 @@ private slots:
         const auto large = workspace.filePath(QStringLiteral("large"));
         const auto replacement = workspace.filePath(QStringLiteral("replacement"));
         QVERIFY(QDir().mkpath(replacement));
-        for (int index = 0; index != 4000; ++index) {
+        // Each directory charges several kilobytes of plan, so 1000 of them
+        // exceed the 1 MiB budget below several times over, even under a short
+        // temporary path.
+        for (int index = 0; index != 1000; ++index) {
             QVERIFY(QDir().mkpath(large + QStringLiteral("/directory-%1").arg(index)));
         }
         detail::direct_limits_t limits;
+        limits.plan_bytes = 1024 * 1024;
         const size_t bounded_bytes = limits.plan_bytes;
         if (uncapped) {
             limits.bounded_workload = false;
@@ -1797,7 +1801,10 @@ private slots:
         const auto client = registry.attach([&](const Native_batch& batch) { capture.receive(batch); });
         auto release = qScopeGuard([&] { registry.detach(client); });
         const auto policy = std::make_shared<vnm::path_name::Policy_epoch>();
-        registry.replace(client, {{large, 0}}, Watch_mode::RECURSIVE, policy, {}, true);
+        // Waiting for expansion would block in replace() for the whole uncapped
+        // acquisition. Leave that wait to the bounded check below, which reports
+        // a slow acquisition with its resource counts instead of hanging.
+        registry.replace(client, {{large, 0}}, Watch_mode::RECURSIVE, policy, {}, !uncapped);
         if (uncapped) {
             const auto failure_context = [&] {
                 const auto resources = registry.resource_counts();
@@ -1815,9 +1822,8 @@ private slots:
                     .arg(resources.scan_result_bytes)
                     .arg(resources.scan_jobs);
             };
-            // replace() reports the first attempt, which may precede complete arming.
-            // This fixture's 4000-directory acquisition measured 65 seconds on Windows.
-            const bool covered = QTest::qWaitFor([&] { return registry.covers(client, large); }, 90'000);
+            // The bound keeps a slow acquisition well inside the suite's CTest timeout.
+            const bool covered = QTest::qWaitFor([&] { return registry.covers(client, large); }, 30'000);
             QVERIFY2(covered, qPrintable(failure_context()));
             QVERIFY(registry.resource_counts().plan_bytes > bounded_bytes);
         }

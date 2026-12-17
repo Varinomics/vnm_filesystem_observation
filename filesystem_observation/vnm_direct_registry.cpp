@@ -351,9 +351,9 @@ struct Direct_registry::Impl
             bool budget_refused = false;
             bool again = false;
             bool filter_pending = false;
-            // A scan lists only immediate children, so every descendant node
-            // enters the plan through this node's own scans. Until one does,
-            // losing this node has no subtree to retire.
+            // A scan lists only immediate children, so this node can have
+            // descendants in the plan only after one of its own scans admits a
+            // child. Until then, losing this node has no subtree to retire.
             bool admitted_children = false;
             ~Node()
             {
@@ -1149,8 +1149,8 @@ struct Direct_registry::Impl
             node->children.clear();
             // On Windows each newly discovered directory reaches this point when
             // its first identity is captured, before it can be armed or scanned.
-            // Sweeping the whole plan for each one made recursive acquisition
-            // quadratic in the number of directories.
+            // Sweeping the whole plan for each one would make recursive
+            // acquisition quadratic in the number of directories.
             if (std::exchange(node->admitted_children, false)) {
                 for (auto it = root->nodes.begin(); it != root->nodes.end();) {
                     if (it.value() != node && path_name::is_ancestor_of_key(entry.path, it.key())) {

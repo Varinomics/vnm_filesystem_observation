@@ -351,6 +351,10 @@ struct Direct_registry::Impl
             bool budget_refused = false;
             bool again = false;
             bool filter_pending = false;
+            // A scan lists only immediate children, so every descendant node
+            // enters the plan through this node's own scans. Until one does,
+            // losing this node has no subtree to retire.
+            bool admitted_children = false;
             ~Node()
             {
                 if (active) {
@@ -1143,15 +1147,21 @@ struct Direct_registry::Impl
             m_scans.remove(std::exchange(node->scan, 0));
             node->complete = false;
             node->children.clear();
-            for (auto it = root->nodes.begin(); it != root->nodes.end();) {
-                if (it.value() != node && path_name::is_ancestor_of_key(entry.path, it.key())) {
-                    failures_changed |= !it.value()->error.isEmpty() ||
-                        it.value()->entry->state == Coverage_state::FAILED;
-                    retire_node(it.value());
-                    it = root->nodes.erase(it);
-                }
-                else {
-                    ++it;
+            // On Windows each newly discovered directory reaches this point when
+            // its first identity is captured, before it can be armed or scanned.
+            // Sweeping the whole plan for each one made recursive acquisition
+            // quadratic in the number of directories.
+            if (std::exchange(node->admitted_children, false)) {
+                for (auto it = root->nodes.begin(); it != root->nodes.end();) {
+                    if (it.value() != node && path_name::is_ancestor_of_key(entry.path, it.key())) {
+                        failures_changed |= !it.value()->error.isEmpty() ||
+                            it.value()->entry->state == Coverage_state::FAILED;
+                        retire_node(it.value());
+                        it = root->nodes.erase(it);
+                    }
+                    else {
+                        ++it;
+                    }
                 }
             }
             root->expansion_complete = false;
@@ -1383,6 +1393,7 @@ struct Direct_registry::Impl
                             node->seen.erase(key);
                             throw;
                         }
+                        node->admitted_children = true;
                         root->expansion_complete = false;
                         failures_changed |= child->entry->state == Coverage_state::FAILED;
                         mark_root(root);
